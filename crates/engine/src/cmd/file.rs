@@ -273,7 +273,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .noundo()
         .contract(&EXPORT_CONTRACT)
         .output(crate::schema::output_schema_for::<crate::schema::file::FileExportResult>)
-        .params("path; format?: stl|stla|obj|osd|step|3mf|3mf-tagged|glb|usd|3dm|urdf|mjcf|sdf|json, or plugin_id.entry for an installed exporter plugin (plugin.list exporters), which writes the whole design with options?: the slot's declared options (output files: a .zip path keeps the archive, otherwise path is a folder; overwrite?: bool, default false, permits replacing files in that folder; reply files lists written paths; default from extension; an extension SolidCraft doesn't write goes to the exporter plugin that claims it; mjcf: the whole assembly as a MuJoCo model, as file.export_mjcf, named by format (a `.xml` path alone is not MJCF); sdf: a Gazebo model folder (model.config, model.sdf, meshes/, textures/), as file.export_sdf (the path is the folder, a `.sdf` ending dropped; name?, static?, gravity?, mesh_uris?, model_uris?, simple_collisions?, quality?); docs/sdf.md; 3mf-tagged: 3MF whose triangles carry their B-rep face, at full precision, for meshing and analysis tools; docs/formats/3mf-face-tags.md; obj: the colours of the bodies go in a material library (`.mtl`) written next to the mesh file unless `solids` groups faces; osd: SprutCAM's drawing, a mesh of each body with its normals and the colours of its faces; glb: binary glTF in metres with Y up, each body placed and named, its colours, metallic, roughness and opacity as materials (a look that is not opaque is alpha blended), and the Glass a render setup gives a body as glTF transmission; Glass with subsurface scattering, Glass two setups give a body differently, or a body a render setup gives an image texture, is refused; urdf: the whole assembly as a robot, with STL meshes written next to it, or where mesh_prefix points with place_meshes; docs/urdf.md; 3dm: Rhino 8, written by cadmpeg: each body where the design shows it (no components), named and in its colour, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out; fcstd is refused, as cadmpeg cannot write a new FreeCAD file yet); bodies?: [names] (JSON, URDF and MJCF export the complete design); visible_only?: bool (default false: true writes only the bodies the view shows, leaving hidden bodies out; when a body is hidden, STEP by SolidCraft's own writer keeps the components of a design, with the bodies shown, and the other formats write those bodies as they write chosen bodies; refused with bodies, when no body is visible, for exporter plugins, and for JSON, URDF, MJCF and SDF); writer?: solidcraft|cadmpeg (STEP and IGES only, refused for the other formats; default solidcraft: SolidCraft's own writers; cadmpeg: written from the design by cadmpeg, STEP AP242 with the components and colours but no solid names, IGES 5.3 with each body where the design shows it, named and coloured; warnings say what the file leaves out); urdf only: mesh_prefix? (before each mesh file name, e.g. package://robot/meshes/), place_meshes? (default false: the meshes next to the .urdf whatever mesh_prefix says; true: written where mesh_prefix points, its folder made), effort? (default 1000), velocity? (default 10), mimic? (default false; true: motion links as <mimic>), images?: bool (URDF and OpenUSD, default false, true for OpenUSD with purpose: distribution; true: each shown canvas and decal is written as a textured quad, its image next to the URDF or, for OpenUSD, in the .usdz package, a .usda or .usdc file leaving them out with a warning; an OpenUSD export of chosen bodies writes none, with a warning); quality?: standard|fine|finest (STL, OBJ, 3MF, GLB, OpenUSD, Rhino, URDF and SDF: how closely the mesh follows curved faces, a chord tolerance of 2e-4, 5e-5 or 1e-5 of each body's size; default standard); chord?: mm, 0.001 to 1000 (instead of quality, for the same formats: one chord tolerance for every body; coarser gives fewer triangles); units?: mm|cm|m|in|ft (STL and OBJ only, default mm: output vertex length unit, chord staying in mm → units when given); objects?: body|component (3MF only: one object per body, the default, or one object for each placed component with two or more bodies, with those bodies as its parts, so a slicer loads them as one object with parts); lay_on_print_faces?: bool (STL and 3MF only, default false: each body with a print face (body.print_face) is written laid on it, as a slicer export lays it → print_faces: the bodies laid, warnings: each body that has a print face but was written as it lies); solids?: body|face|named (ASCII STL, format stla, and OBJ only, default body: face writes one `solid <name>` or `g <name>` block per B-rep face; named merges faces sharing a name from named_selections?: bool|[names] or face_names?: {body: {persistent_face_name: export_name}} into one block, with unnamed_solid?: name and require_named_faces?: bool, omitting `.mtl` on grouped OBJ → solid_groups; docs/formats/stl-face-solids.md); physics?: bool (OpenUSD only, default false: true also writes the joints, gears and racks as PhysX couplings of their joints, the grounded placements, each placement as a rigid body and each component's mass as OpenUSD physics, for a simulator, for the whole design with its components only, else none with a warning; a jointed placement moved without capturing the move is written where its joints place it, with a warning; couplings?: joints|mimic, default joints: mimic writes each motion link as a mimic constraint on the driven joint, inside the articulation; follower_margin?: degrees (mm for a slider) a driven joint without limits may move past its driver's range; floating_base?: bool, default false: grounded placements are left free; physics_scene?: bool, default true; link_names?: occurrence|component; name?: the root prim's name); render_setup?: name (OpenUSD only, default none: the saved render setup whose image textures (base colour, roughness, metallic, and a normal map the file can show as the renderer does) a .usdz package holds on each body's mesh; a .usda or .usdc file is written without them, with a warning; and the optics it gives bodies, written as glass in every encoding: the index of refraction, and full transmission on the MaterialX OpenPBR shader); purpose?: interchange|distribution (OpenUSD only, default interchange: each body's exact shape beside its mesh, for another CAD program; distribution: meshes only, with the pictures shown on the model and a grey material on each body with no colour, for a viewer or a game engine); exact_brep?: bool (OpenUSD only, default true for interchange, false for distribution: each body's exact shape beside its mesh); a given images or exact_brep overrides the purpose's default; urdf, mjcf and sdf: expand_linked?: bool (default false: each linked component stays one welded block; true: the links, joints, motion links, joint dynamics and mass overrides of the designs linked components name are read through the folders you may use and put in the robot, every element named behind its placement path, a design that cannot be read, links back to one being expanded or is nested more than 8 levels deep staying welded with its reason in report; SDF: implies kinematics), pose?: current|reference (default current: the file's joints as the design has them now; reference: every joint at its zero moved into its limits; a URDF always has its joints at their zero, so it is the same file), stamp?: bool (STEP with SolidCraft's own writer and OBJ only, default false: true adds the design's provenance stamp to the STEP header's FILE_DESCRIPTION or leading OBJ `# solidcraft:` comments, for file.verify_export; the reply then holds stamp: {design, design_hash, provenance_head?, signer?, signer_fingerprint?, version}); sketch_curves?: bool or [sketches by name or id] (STEP and IGES with SolidCraft's own writers only, default false: true also writes the curves of every sketch the view shows, as file.export_step has it); sketch_curves_only?: bool (default false; true, with sketch_curves: the curves alone, without a body, so no bodies or visible_only); model_threads?: none|all|[thread or tapped hole feature names] (default none: the cosmetic threads named, or all of them, are written modelled into the file only, from a scratch copy of the design, which keeps them cosmetic; a thread that cannot be modelled stays cosmetic in the file with a warning; refused for json → modelled_threads: how many thread features were modelled in the copy, those on bodies `bodies` leaves out included: a thread does not always record its body); kinematics?: bool (sdf only, default false: true writes every link and joint of the assembly, limits and dynamics, in model.sdf instead of one link, each copy of a sub-assembly with joints of its own, each mesh once, the decals on their links, as File > Export SDF Model does; static then defaults to false; not with bodies) → report: {expanded, skipped, welded}: the joints that came out of expanded linked designs, the joints left out with their reasons, and the components held as one welded block"),
+        .params("path; format?: stl|stla|obj|osd|step|3mf|3mf-tagged|glb|usd|3dm|urdf|mjcf|sdf|json, or plugin_id.entry for an installed exporter plugin (plugin.list exporters), which writes the whole design with options?: the slot's declared options (output files: a .zip path keeps the archive, otherwise path is a folder; overwrite?: bool, default false, permits replacing files in that folder; reply files lists written paths; default from extension; an extension SolidCraft doesn't write goes to the exporter plugin that claims it; mjcf: the whole assembly as a MuJoCo model, as file.export_mjcf, named by format (a `.xml` path alone is not MJCF); sdf: a Gazebo model folder (model.config, model.sdf, meshes/, textures/), as file.export_sdf (the path is the folder, a `.sdf` ending dropped; name?, static?, gravity?, mesh_uris?, model_uris?, simple_collisions?, quality?); docs/sdf.md; 3mf-tagged: 3MF whose triangles carry their B-rep face, at full precision, for meshing and analysis tools; docs/formats/3mf-face-tags.md; obj: the colours of the bodies go in a material library (`.mtl`) written next to the mesh file unless `solids` groups faces; osd: SprutCAM's drawing, a mesh of each body with its normals and the colours of its faces; glb: binary glTF in metres with Y up, each body placed and named, its colours, metallic, roughness and opacity as materials (a look that is not opaque is alpha blended), and the Glass a render setup gives a body as glTF transmission; Glass with subsurface scattering, Glass two setups give a body differently, or a body a render setup gives an image texture, is refused; urdf: the whole assembly as a robot, with STL meshes written next to it, or where mesh_prefix points with place_meshes; docs/urdf.md; 3dm: Rhino 8, written by cadmpeg: each body where the design shows it (no components), named and in its colour, as its exact shape when every face is planar and every edge straight, else as its mesh, with warnings for what the file leaves out; fcstd is refused, as cadmpeg cannot write a new FreeCAD file yet); bodies?: [names] (JSON, URDF and MJCF export the complete design); visible_only?: bool (default false: true writes only the bodies the view shows, leaving hidden bodies out; when a body is hidden, STEP by SolidCraft's own writer keeps the components of a design, with the bodies shown, and the other formats write those bodies as they write chosen bodies; refused with bodies, when no body is visible, for exporter plugins, and for JSON, URDF, MJCF and SDF); writer?: solidcraft|cadmpeg (STEP and IGES only, refused for the other formats; default solidcraft: SolidCraft's own writers; cadmpeg: written from the design by cadmpeg, STEP AP242 with the components and colours but no solid names, IGES 5.3 with each body where the design shows it, named and coloured; warnings say what the file leaves out); urdf only: mesh_prefix? (before each mesh file name, e.g. package://robot/meshes/), place_meshes? (default false: the meshes next to the .urdf whatever mesh_prefix says; true: written where mesh_prefix points, its folder made), effort? (default 1000), velocity? (default 10), mimic? (default false; true: motion links as <mimic>), images?: bool (URDF and OpenUSD, default false, true for OpenUSD with purpose: distribution; true: each shown canvas and decal is written as a textured quad, its image next to the URDF or, for OpenUSD, in the .usdz package, a .usda or .usdc file leaving them out with a warning; an OpenUSD export of chosen bodies writes none, with a warning); quality?: standard|fine|finest (STL, OBJ, 3MF, GLB, OpenUSD, Rhino, URDF and SDF: how closely the mesh follows curved faces, a chord tolerance of 2e-4, 5e-5 or 1e-5 of each body's size; default standard); chord?: mm, 0.001 to 1000 (instead of quality, for the same formats: one chord tolerance for every body; coarser gives fewer triangles); units?: mm|cm|m|in|ft (STL and OBJ only, default mm: output vertex length unit, chord staying in mm → units when given); objects?: body|component (3MF only: one object per body, the default, or one object for each placed component with two or more bodies, with those bodies as its parts, so a slicer loads them as one object with parts); lay_on_print_faces?: bool (STL and 3MF only, default false: each body with a print face (body.print_face) is written laid on it, as a slicer export lays it → print_faces: the bodies laid, warnings: each body that has a print face but was written as it lies); solids?: body|face|named (ASCII STL, format stla, and OBJ only, default body: face writes one `solid <name>` or `g <name>` block per B-rep face; named merges faces sharing a name from named_selections?: bool|[names] or face_names?: {body: {persistent_face_name: export_name}} into one block, with unnamed_solid?: name and require_named_faces?: bool, omitting `.mtl` on grouped OBJ → solid_groups; docs/formats/stl-face-solids.md); feature_edges?: bool (OBJ only, default false: true writes exact non-seam B-rep creases and group-boundary edges as `l` line segments → feature_edges); physics?: bool (OpenUSD only, default false: true also writes the joints, gears and racks as PhysX couplings of their joints, the grounded placements, each placement as a rigid body and each component's mass as OpenUSD physics, for a simulator, for the whole design with its components only, else none with a warning; a jointed placement moved without capturing the move is written where its joints place it, with a warning; couplings?: joints|mimic, default joints: mimic writes each motion link as a mimic constraint on the driven joint, inside the articulation; follower_margin?: degrees (mm for a slider) a driven joint without limits may move past its driver's range; floating_base?: bool, default false: grounded placements are left free; physics_scene?: bool, default true; link_names?: occurrence|component; name?: the root prim's name); render_setup?: name (OpenUSD only, default none: the saved render setup whose image textures (base colour, roughness, metallic, and a normal map the file can show as the renderer does) a .usdz package holds on each body's mesh; a .usda or .usdc file is written without them, with a warning; and the optics it gives bodies, written as glass in every encoding: the index of refraction, and full transmission on the MaterialX OpenPBR shader); purpose?: interchange|distribution (OpenUSD only, default interchange: each body's exact shape beside its mesh, for another CAD program; distribution: meshes only, with the pictures shown on the model and a grey material on each body with no colour, for a viewer or a game engine); exact_brep?: bool (OpenUSD only, default true for interchange, false for distribution: each body's exact shape beside its mesh); a given images or exact_brep overrides the purpose's default; urdf, mjcf and sdf: expand_linked?: bool (default false: each linked component stays one welded block; true: the links, joints, motion links, joint dynamics and mass overrides of the designs linked components name are read through the folders you may use and put in the robot, every element named behind its placement path, a design that cannot be read, links back to one being expanded or is nested more than 8 levels deep staying welded with its reason in report; SDF: implies kinematics), pose?: current|reference (default current: the file's joints as the design has them now; reference: every joint at its zero moved into its limits; a URDF always has its joints at their zero, so it is the same file), stamp?: bool (STEP with SolidCraft's own writer and OBJ only, default false: true adds the design's provenance stamp to the STEP header's FILE_DESCRIPTION or leading OBJ `# solidcraft:` comments, for file.verify_export; the reply then holds stamp: {design, design_hash, provenance_head?, signer?, signer_fingerprint?, version}); sketch_curves?: bool or [sketches by name or id] (STEP and IGES with SolidCraft's own writers only, default false: true also writes the curves of every sketch the view shows, as file.export_step has it); sketch_curves_only?: bool (default false; true, with sketch_curves: the curves alone, without a body, so no bodies or visible_only); model_threads?: none|all|[thread or tapped hole feature names] (default none: the cosmetic threads named, or all of them, are written modelled into the file only, from a scratch copy of the design, which keeps them cosmetic; a thread that cannot be modelled stays cosmetic in the file with a warning; refused for json → modelled_threads: how many thread features were modelled in the copy, those on bodies `bodies` leaves out included: a thread does not always record its body); kinematics?: bool (sdf only, default false: true writes every link and joint of the assembly, limits and dynamics, in model.sdf instead of one link, each copy of a sub-assembly with joints of its own, each mesh once, the decals on their links, as File > Export SDF Model does; static then defaults to false; not with bodies) → report: {expanded, skipped, welded}: the joints that came out of expanded linked designs, the joints left out with their reasons, and the components held as one welded block"),
     // One command per format, so each File › Export item can have a key of its own; started
     // from a key or command search, the app opens the save picker (the mesh dialog for STL and
     // 3MF). Each takes `file.export`'s parameters for its format, without `format`.
@@ -339,7 +339,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "chord?: mm, 0.001 to 1000 (instead of quality: the farthest a facet may stand off a curved face, the same for every body; coarser gives fewer triangles); ",
             "units?: mm|cm|m|in|ft (default mm); ",
             "solids?: body|face|named (default body; face and named write `g <name>` face groups without `.mtl`, as file.export); ",
-            "named_selections?: bool|[names]; face_names?; unnamed_solid?; require_named_faces?: bool; stamp?: bool → {path, bytes, format, files, units?, solid_groups?, stamp?, skipped?, warnings?}: OBJ, with the colours of the bodies in a material library (`.mtl`) next to it unless `solids` groups faces",
+            "named_selections?: bool|[names]; face_names?; unnamed_solid?; require_named_faces?: bool; feature_edges?: bool; stamp?: bool → {path, bytes, format, files, units?, solid_groups?, feature_edges?, stamp?, skipped?, warnings?}: OBJ, with the colours of the bodies in a material library (`.mtl`) next to it unless `solids` groups faces",
         )),
     CommandSpec::new("file.export_urdf", "Export URDF", crate::checked!("file.export_urdf", export_urdf_cmd))
         .icon("export")
@@ -422,6 +422,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "units?: mm|cm|m|in|ft (STL and OBJ; default mm); ",
             "solids?: body|face|named (STL and OBJ; default body; face and named write ASCII STL for stl, or `g` groups for obj); ",
             "named_selections?: bool|[names] (with solids: face or named); ",
+            "feature_edges?: bool (OBJ only; default false); ",
             "slicer?: id or name from file.slicers, the program path it lists, or a program the user added under Custom… (send the saved file there, through the same steps as file.send_to_slicer: a slicer that has to be started first is waited for; may be deprecated later in favour of file.send_to_slicer or a Send to App workflow, kept for scripts); ",
             "single_instance?: bool (default true; see file.send_to_slicer); ",
             "quality?: standard|fine|finest (STL, OBJ and 3MF: how closely the mesh follows curved faces, a chord tolerance of 2e-4, 5e-5 or 1e-5 of each body's size; default standard); ",
@@ -5588,7 +5589,7 @@ fn export_to(
     hierarchy: bool,
 ) -> Result<Value> {
     let bodies = Written { bodies, only_curves: false, curves: None };
-    export_to_stamped(s, cmd, path, format, &bodies, parts, quality, hierarchy, false, true, None)
+    export_to_stamped(s, cmd, path, format, &bodies, parts, quality, hierarchy, false, true, None, false)
 }
 
 /// What an export writes of the design.
@@ -5752,13 +5753,14 @@ fn export_to_stamped(
     stamp: bool,
     instance_suffix: bool,
     unit: Option<crate::schema::file::MeshUnitsParam>,
+    feature_edges: bool,
 ) -> Result<Value> {
     let bodies = written.bodies;
     let mm_per_unit = unit.map_or(1.0, |u| u.mm_per_unit);
     let units_reply = unit.map(|u| u.name.to_string());
     if format == Format::OBJ {
         // The colours of the bodies go in a material library beside the mesh file.
-        return export_obj_with(s, cmd, path, bodies, quality, mm_per_unit, units_reply, stamp);
+        return export_obj_with(s, cmd, path, bodies, quality, mm_per_unit, units_reply, stamp, feature_edges);
     }
     if format == Format::GLB {
         return export_glb(s, cmd, path, bodies, quality, hierarchy);
@@ -6406,6 +6408,7 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let _ = crate::schema::file::export_face_names(p.get("face_names"), format).map_err(|e| bad(cmd, e))?;
     let _ = crate::schema::file::export_unnamed_solid(p.get("unnamed_solid"), format).map_err(|e| bad(cmd, e))?;
     let _ = crate::schema::file::export_require_named_faces(p.get("require_named_faces"), format).map_err(|e| bad(cmd, e))?;
+    let feature_edges = crate::schema::file::export_feature_edges(p.get("feature_edges"), format).map_err(|e| bad(cmd, e))?.unwrap_or(false);
     // Checked here too, so URDF, SDF and the other formats refuse a compact mesh they would not
     // write, rather than ignoring it (#24520).
     if !format.takes("flat_faces") {
@@ -6490,7 +6493,7 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let bodies = shown.unwrap_or_default();
     if let Some(plan) = mesh_group_plan(s, cmd, p, format, solids_choice, &bodies)? {
-        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, stamp, &plan, false);
+        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, stamp, feature_edges, &plan, false);
     }
     if lay {
         return export_laid(s, path, format, &bodies, &parts, quality, unit);
@@ -6512,7 +6515,7 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let curves = curves_asked(p, cmd, sketch_curves, &bodies)?;
     let written = Written { bodies: &bodies, only_curves, curves };
-    export_to_stamped(s, cmd, path, format, &written, &parts, quality, hierarchy(p, cmd, format)?, stamp, instance_suffix, unit)
+    export_to_stamped(s, cmd, path, format, &written, &parts, quality, hierarchy(p, cmd, format)?, stamp, instance_suffix, unit, feature_edges)
 }
 
 /// The sketches whose curves an export writes: `asked`, and beside the bodies given by name
@@ -6578,6 +6581,7 @@ fn export_with_plugin(s: &mut Session, cmd: &str, path: &str, exporter: &crate::
         "face_names",
         "unnamed_solid",
         "require_named_faces",
+        "feature_edges",
     ] {
         if p.get(key).is_some_and(|v| !v.is_null()) {
             return Err(bad(cmd, format!("`{key}` is for SolidCraft's own formats; an exporter plugin writes the whole design with its `options`")));
@@ -6841,6 +6845,7 @@ fn export_grouped_mesh(
     lay: bool,
     unit: Option<crate::schema::file::MeshUnitsParam>,
     stamp: bool,
+    feature_edges: bool,
     plan: &MeshGroupPlan,
     as_save_mesh: bool,
 ) -> Result<Value> {
@@ -6857,18 +6862,19 @@ fn export_grouped_mesh(
             require_named_faces: *require_named_faces,
         },
     };
-    let (bytes, raw_groups, notes, stamped, files) = if format == Format::OBJ {
-        let (obj_text, groups, notes) = solidcraft_io::export_obj_grouped(&state, bodies, &grouping, quality, mm_per_unit)?;
+    let (bytes, raw_groups, edge_count, notes, stamped, files) = if format == Format::OBJ {
+        let (obj_text, groups, edges, notes) =
+            solidcraft_io::export_obj_grouped_with_edges(&state, bodies, &grouping, quality, mm_per_unit, feature_edges)?;
         let (obj_text, stamped) = if stamp {
             let (text, report) = stamp_obj(s, cmd, &obj_text)?;
             (text, Some(report))
         } else {
             (obj_text, None)
         };
-        (obj_text.into_bytes(), groups, notes, stamped, vec![path.to_string()])
+        (obj_text.into_bytes(), groups, feature_edges.then_some(edges), notes, stamped, vec![path.to_string()])
     } else {
         let (bytes, groups, notes) = solidcraft_io::export_stl_grouped(&state, bodies, &grouping, quality, mm_per_unit)?;
-        (bytes, groups, notes, None, Vec::new())
+        (bytes, groups, None, notes, None, Vec::new())
     };
     let solid_groups = super::named_selection::solid_group_reports(&state, raw_groups, mm_per_unit);
     write_export_file(path, &bytes)?;
@@ -6883,6 +6889,7 @@ fn export_grouped_mesh(
             files,
             units: unit.map(|u| u.name.to_string()),
             solid_groups,
+            feature_edges: edge_count,
             print_faces: laid.bodies,
             skipped,
             warnings,
@@ -6898,6 +6905,7 @@ fn export_grouped_mesh(
         files,
         units: unit.map(|u| u.name.to_string()),
         solid_groups,
+        feature_edges: edge_count,
         print_faces: laid.bodies,
         skipped,
         warnings,
@@ -6920,13 +6928,13 @@ fn export_stl(s: &mut Session, p: &Value) -> Result<Value> {
     let solids_choice = crate::schema::file::export_solids(p.get("solids"), format).map_err(|e| bad(cmd, e))?;
     let lay = lay_on_print_faces(p, cmd, format)?;
     if let Some(plan) = mesh_group_plan(s, cmd, p, format, solids_choice, &bodies)? {
-        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, false, &plan, false);
+        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, false, false, &plan, false);
     }
     if lay {
         return export_laid(s, path, format, &bodies, &[], quality, unit);
     }
     let written = Written { bodies: &bodies, only_curves: false, curves: None };
-    export_to_stamped(s, cmd, path, format, &written, &[], quality, true, false, true, unit)
+    export_to_stamped(s, cmd, path, format, &written, &[], quality, true, false, true, unit, false)
 }
 
 fn export_3mf(s: &mut Session, p: &Value) -> Result<Value> {
@@ -6946,12 +6954,13 @@ fn export_obj_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let (bodies, quality) = (export_bodies(s, cmd, p)?, mesh_quality(p, cmd)?);
     let unit = crate::schema::file::export_mesh_units(p.get("units"), Some(Format::OBJ)).map_err(|e| bad(cmd, e))?;
     let solids_choice = crate::schema::file::export_solids(p.get("solids"), Format::OBJ).map_err(|e| bad(cmd, e))?;
+    let feature_edges = crate::schema::file::export_feature_edges(p.get("feature_edges"), Format::OBJ).map_err(|e| bad(cmd, e))?.unwrap_or(false);
     let stamp = crate::schema::file::step_stamp(p.get("stamp"), Format::OBJ, None).map_err(|e| bad(cmd, e))?.unwrap_or(false);
     if let Some(plan) = mesh_group_plan(s, cmd, p, Format::OBJ, solids_choice, &bodies)? {
-        return export_grouped_mesh(s, cmd, path, Format::OBJ, &bodies, quality, false, unit, stamp, &plan, false);
+        return export_grouped_mesh(s, cmd, path, Format::OBJ, &bodies, quality, false, unit, stamp, feature_edges, &plan, false);
     }
     let written = Written { bodies: &bodies, only_curves: false, curves: None };
-    export_to_stamped(s, cmd, path, Format::OBJ, &written, &[], quality, true, stamp, true, unit)
+    export_to_stamped(s, cmd, path, Format::OBJ, &written, &[], quality, true, stamp, true, unit, feature_edges)
 }
 
 fn export_urdf_cmd(s: &mut Session, p: &Value) -> Result<Value> {
@@ -6987,8 +6996,9 @@ fn export_obj_with(
     mm_per_unit: f64,
     units_reply: Option<String>,
     stamp: bool,
+    feature_edges: bool,
 ) -> Result<Value> {
-    let (written, obj_len, warnings, stamped) = write_obj_files(s, cmd, path, bodies, quality, mm_per_unit, stamp)?;
+    let (written, obj_len, edge_count, warnings, stamped) = write_obj_files(s, cmd, path, bodies, quality, mm_per_unit, stamp, feature_edges)?;
     let skipped = skipped_from_warnings(&warnings);
     let reply = ExportResult {
         path: path.to_string(),
@@ -6996,6 +7006,7 @@ fn export_obj_with(
         format: format!("{:?}", Format::OBJ),
         files: written,
         units: units_reply,
+        feature_edges: feature_edges.then_some(edge_count),
         skipped,
         warnings,
         stamp: stamped,
@@ -7004,6 +7015,7 @@ fn export_obj_with(
     serde_json::to_value(reply).map_err(|e| EngineError::Other(e.to_string()))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_obj_files(
     s: &Session,
     cmd: &str,
@@ -7012,7 +7024,8 @@ fn write_obj_files(
     quality: solidcraft_io::MeshOptions,
     mm_per_unit: f64,
     stamp: bool,
-) -> Result<(Vec<String>, usize, Vec<String>, Option<crate::schema::export_stamp::StampReport>)> {
+    feature_edges: bool,
+) -> Result<(Vec<String>, usize, usize, Vec<String>, Option<crate::schema::export_stamp::StampReport>)> {
     // Only an `.obj` extension is replaced: the `.2` of `rev 1.2` is part of the name.
     let mesh = std::path::Path::new(path);
     let mtl_path = if mesh.extension().is_some_and(|e| e.eq_ignore_ascii_case("obj")) {
@@ -7021,7 +7034,8 @@ fn write_obj_files(
         std::path::PathBuf::from(format!("{path}.mtl"))
     };
     let mtl_name = mtl_path.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| String::from("model.mtl"));
-    let mut files = solidcraft_io::export_obj_in(&s.doc.painted(&*s.world_state()?), bodies, &mtl_name, quality, mm_per_unit)?;
+    let (mut files, edge_count) =
+        solidcraft_io::export_obj_in_with_edges(&s.doc.painted(&*s.world_state()?), bodies, &mtl_name, quality, mm_per_unit, feature_edges)?;
     let stamped = if stamp {
         let (stamped_obj, report) = stamp_obj(s, cmd, &files.obj)?;
         files.obj = stamped_obj;
@@ -7046,7 +7060,7 @@ fn write_obj_files(
         }
         written.push(t.clone());
     }
-    Ok((written, files.obj.len(), files.warnings, stamped))
+    Ok((written, files.obj.len(), edge_count, files.warnings, stamped))
 }
 
 /// The GLB export (#1553): the bodies as placed, with the looks the design shows them in.
@@ -7795,6 +7809,7 @@ fn save_mesh(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let unit = crate::schema::file::export_mesh_units(p.get("units"), Some(format)).map_err(|e| bad(cmd, e))?;
     let solids_choice = crate::schema::file::export_solids(p.get("solids"), format).map_err(|e| bad(cmd, e))?;
+    let feature_edges = crate::schema::file::export_feature_edges(p.get("feature_edges"), format).map_err(|e| bad(cmd, e))?.unwrap_or(false);
     // `slicer` sends the saved file to a program, through the same pipeline as `file.send_to_slicer`
     // (a slicer that needs starting is waited for, `single_instance` applies). It is kept for scripts
     // and may be deprecated later in favour of `file.send_to_slicer` or a Send to App workflow; that is
@@ -7841,10 +7856,11 @@ fn save_mesh(s: &mut Session, p: &Value) -> Result<Value> {
         );
     }
     if let Some(plan) = group_plan {
-        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, false, &plan, true);
+        return export_grouped_mesh(s, cmd, path, format, &bodies, quality, lay, unit, false, feature_edges, &plan, true);
     }
     if format == Format::OBJ {
-        let (written, obj_len, warnings, _) = write_obj_files(s, cmd, path, &bodies, quality, unit.map_or(1.0, |u| u.mm_per_unit), false)?;
+        let (written, obj_len, edge_count, warnings, _) =
+            write_obj_files(s, cmd, path, &bodies, quality, unit.map_or(1.0, |u| u.mm_per_unit), false, feature_edges)?;
         let skipped = skipped_from_warnings(&warnings);
         let reply = SaveMeshResult {
             path: path.to_string(),
@@ -7852,6 +7868,7 @@ fn save_mesh(s: &mut Session, p: &Value) -> Result<Value> {
             format: format!("{:?}", Format::OBJ),
             files: written,
             units: unit.map(|u| u.name.to_string()),
+            feature_edges: feature_edges.then_some(edge_count),
             skipped,
             warnings,
             ..SaveMeshResult::default()
@@ -7862,7 +7879,7 @@ fn save_mesh(s: &mut Session, p: &Value) -> Result<Value> {
         return export_laid_to(s, path, format, &bodies, &parts, quality, unit);
     }
     let written = Written { bodies: &bodies, only_curves: false, curves: None };
-    export_to_stamped(s, cmd, path, format, &written, &parts, quality, true, false, true, unit)
+    export_to_stamped(s, cmd, path, format, &written, &parts, quality, true, false, true, unit, false)
 }
 
 /// The browser build can't start a program.
@@ -9261,6 +9278,86 @@ Shape { geometry Box { size 2 2 2 } }",
             (Some("obj"), Some("match"), Some(true)),
             "{verified}"
         );
+        assert!(obj_reply.get("feature_edges").is_none(), "omitted when feature_edges is not requested");
+
+        // Grouped + stamped OBJ with `feature_edges: true` emits 12 `l` segments on the compact box
+        // and still verifies cleanly via `file.verify_export`.
+        let feat_obj_path = at("cavity_edges.obj");
+        let feat_reply = s
+            .execute(
+                "file.export_obj",
+                &json!({
+                    "path": feat_obj_path,
+                    "units": "m",
+                    "flat_faces": "compact",
+                    "solids": "named",
+                    "named_selections": ["inlet", "outlet"],
+                    "unnamed_solid": "walls",
+                    "feature_edges": true,
+                    "stamp": true,
+                }),
+            )
+            .unwrap();
+        assert_eq!(feat_reply["feature_edges"], 12, "{feat_reply}");
+        let feat_text = std::fs::read_to_string(&feat_obj_path).unwrap();
+        assert_eq!(feat_text.lines().filter(|l| l.starts_with("l ")).count(), 12, "{feat_text}");
+        let feat_verified = s.execute("file.verify_export", &json!({"path": feat_obj_path})).unwrap();
+        assert_eq!(feat_verified["status"], "match", "{feat_verified}");
+
+        // Whole-body `file.save_mesh` on OBJ with `feature_edges: true` also emits 12 `l` segments,
+        // while non-OBJ formats refuse `feature_edges: true` without writing a file.
+        let saved_obj = s.execute("file.save_mesh", &json!({"path": at("whole_edges.obj"), "flat_faces": "compact", "feature_edges": true})).unwrap();
+        assert_eq!(saved_obj["feature_edges"], 12, "{saved_obj}");
+        assert!(s.execute("file.export", &json!({"path": at("bad_edges.stl"), "feature_edges": true})).is_err());
+        assert!(s.execute("file.save_mesh", &json!({"path": at("bad_edges2.stl"), "feature_edges": true})).is_err());
+        assert!(!dir.join("bad_edges.stl").exists() && !dir.join("bad_edges2.stl").exists());
+
+        // Filleting a wall-wall edge (`x=50, y=0, z=0`, parallel to X) creates two G1-tangent
+        // fillet rails along X: whole-body OBJ excludes both internal G1 rails (leaving 9 sharp
+        // straight edges + 2 curved end arcs on `inlet`/`outlet`), while grouped OBJ still emits
+        // the curved `inlet`–`walls` and `outlet`–`walls` boundary arcs and excludes the internal
+        // `walls`–`walls` tangent rails.
+        let mut filleted = Session::default();
+        filleted.execute("solid.box", &json!({"length": 100, "width": 200, "height": 300, "body_name": "Channel"})).unwrap();
+        filleted.execute("solid.fillet", &json!({"edges": [{"body": "Channel", "point": [50, 0, 0]}], "radius": 20})).unwrap();
+        filleted
+            .execute("named_selection.save", &json!({"name": "inlet", "items": [{"type": "face", "body": "Channel", "point": [0, 100, 150]}]}))
+            .unwrap();
+        filleted
+            .execute("named_selection.save", &json!({"name": "outlet", "items": [{"type": "face", "body": "Channel", "point": [100, 100, 150]}]}))
+            .unwrap();
+        let filleted_path = at("filleted_edges.obj");
+        filleted
+            .execute(
+                "file.export_obj",
+                &json!({
+                    "path": filleted_path,
+                    "units": "m",
+                    "solids": "named",
+                    "named_selections": ["inlet", "outlet"],
+                    "unnamed_solid": "walls",
+                    "feature_edges": true,
+                }),
+            )
+            .unwrap();
+        let f_txt = std::fs::read_to_string(&filleted_path).unwrap();
+        let f_verts: Vec<[f64; 3]> = f_txt
+            .lines()
+            .filter_map(|l| l.strip_prefix("v "))
+            .map(|l| {
+                let c: Vec<f64> = l.split_whitespace().map(|t| t.parse().unwrap()).collect();
+                [c[0], c[1], c[2]]
+            })
+            .collect();
+        // The two G1 tangent rails lie at (y = 0.02 m, z = 0) and (y = 0, z = 0.02 m) spanning x in [0, 0.1]:
+        // no `l` segment may connect two vertices along either internal tangent rail.
+        for line in f_txt.lines().filter_map(|l| l.strip_prefix("l ")) {
+            let ids: Vec<usize> = line.split_whitespace().map(|t| t.parse().unwrap()).collect();
+            let (pa, pb) = (f_verts[ids[0] - 1], f_verts[ids[1] - 1]);
+            let on_rail_1 = (pa[1] - 0.02).abs() < 1e-9 && pa[2].abs() < 1e-9 && (pb[1] - 0.02).abs() < 1e-9 && pb[2].abs() < 1e-9;
+            let on_rail_2 = pa[1].abs() < 1e-9 && (pa[2] - 0.02).abs() < 1e-9 && pb[1].abs() < 1e-9 && (pb[2] - 0.02).abs() < 1e-9;
+            assert!(!(on_rail_1 || on_rail_2) || (pa[0] - pb[0]).abs() < 1e-9, "internal G1 fillet rail leaked into feature edges: {pa:?} -> {pb:?}");
+        }
 
         // `file.save_mesh` on STL with `solids: "named"` promotes to ASCII STL automatically.
         let stl_path = at("cavity_saved.stl");

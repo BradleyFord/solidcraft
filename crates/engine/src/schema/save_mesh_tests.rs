@@ -30,6 +30,7 @@ fn schemas_and_the_key_check_agree() {
             "ascii",
             "bodies",
             "curved_faces",
+            "feature_edges",
             "flat_faces",
             "format",
             "lay_on_print_faces",
@@ -316,6 +317,7 @@ fn the_reply_type_serializes_as_before() {
         files: Vec::new(),
         units: None,
         solid_groups: Vec::new(),
+        feature_edges: None,
         print_faces: Vec::new(),
         warnings: Vec::new(),
         delivery,
@@ -351,6 +353,7 @@ fn the_one_window_setting_goes_beside_the_slicer() {
         files: Vec::new(),
         units: None,
         solid_groups: Vec::new(),
+        feature_edges: None,
         print_faces: Vec::new(),
         warnings: Vec::new(),
         delivery: SlicerDelivery {

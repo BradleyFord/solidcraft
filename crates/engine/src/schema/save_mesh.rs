@@ -99,6 +99,10 @@ pub struct SaveMeshKeys {
     /// the saved bodies, or an ordered list of selection names. Default: false.
     #[serde(default)]
     pub named_selections: Option<super::file::NamedSelectionsParam>,
+    /// OBJ only: write exact non-seam B-rep creases (and, when grouped, boundary edges between
+    /// distinct exported face groups) as Wavefront OBJ `l` line segments. Default: false.
+    #[serde(default)]
+    pub feature_edges: Option<bool>,
 }
 
 /// Leaves out the keys the handler never reads for this call: `ascii` unless `format` is `stl`,
@@ -391,6 +395,9 @@ pub struct SaveMeshResult {
     /// STL and OBJ with `solids: "face"` or `solids: "named"`: each solid or group written, with its facet count and area.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub solid_groups: Vec<super::file::SolidGroupReport>,
+    /// OBJ with `feature_edges: true`: count of Wavefront OBJ `l` feature-edge segments written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feature_edges: Option<usize>,
     /// With `slicer` or `lay_on_print_faces` only: the bodies that were saved laid on their print face.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub print_faces: Vec<String>,
