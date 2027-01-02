@@ -3880,6 +3880,7 @@ fn same_curve(
 enum MeshFailures {
     KeepSuccessfulBodies,
     RequireAllSelected,
+    RequireAll,
 }
 
 /// `f` for each body of an export and the body it is meshed as ([`shared_placements`]), on
@@ -3912,7 +3913,7 @@ fn mesh_bodies<R: Send>(
     failures: MeshFailures,
     f: impl Fn(&solidcraft_doc::ModelBody, &Placed) -> Result<(R, Vec<String>)> + Sync,
 ) -> Result<MeshedBodies<R>> {
-    let failures = if topology_scope::is_strict() { MeshFailures::RequireAllSelected } else { failures };
+    let failures = if topology_scope::is_strict() && failures == MeshFailures::KeepSuccessfulBodies { MeshFailures::RequireAll } else { failures };
     let watch = solidcraft_kernel::watch::current();
     let cancelled = || watch.as_ref().is_some_and(|watch| watch.cancelled());
     let completed = std::sync::Mutex::new(0);
@@ -3954,8 +3955,14 @@ fn mesh_bodies<R: Send>(
                 notes.extend(item_notes);
             }
             Some(Err(e)) => {
-                if failures == MeshFailures::RequireAllSelected {
-                    return Err(IoError::Invalid(format!("3MF export could not mesh selected body `{}`: {e}", b.name)));
+                match failures {
+                    MeshFailures::RequireAllSelected => {
+                        return Err(IoError::Invalid(format!("3MF export could not mesh selected body `{}`: {e}", b.name)));
+                    }
+                    MeshFailures::RequireAll => {
+                        return Err(IoError::Invalid(format!("mesh export could not mesh body `{}`: {e}", b.name)));
+                    }
+                    MeshFailures::KeepSuccessfulBodies => {}
                 }
                 notes.push(format!("{}: skipped: meshing failed ({e})", b.name));
                 if first_err.is_none() {
@@ -3964,7 +3971,7 @@ fn mesh_bodies<R: Send>(
             }
             None => {
                 let e = IoError::Invalid(format!("body {}: meshing it failed", b.name));
-                if failures == MeshFailures::RequireAllSelected {
+                if failures != MeshFailures::KeepSuccessfulBodies {
                     return Err(e);
                 }
                 notes.push(format!("{}: skipped: meshing failed ({e})", b.name));
@@ -5298,16 +5305,37 @@ pub fn civil(secs: u64) -> (i64, i64, i64, u64, u64, u64) {
 /// Tests: the name of a body that [`body_mesh`] fails on, as a body the kernel cannot tessellate does.
 #[cfg(test)]
 mod test_unmeshable {
-    static NAME: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+
+    static LEGACY: Mutex<Option<String>> = Mutex::new(None);
+    static GUARDED: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+
+    pub(super) struct Guard(&'static str);
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            if let Ok(mut set) = GUARDED.lock() {
+                set.remove(self.0);
+            }
+        }
+    }
 
     pub(super) fn set(name: Option<&str>) {
-        if let Ok(mut n) = NAME.lock() {
+        if let Ok(mut n) = LEGACY.lock() {
             *n = name.map(str::to_string);
         }
     }
 
+    pub(super) fn guard(name: &'static str) -> Guard {
+        if let Ok(mut set) = GUARDED.lock() {
+            set.insert(name);
+        }
+        Guard(name)
+    }
+
     pub(super) fn is(name: &str) -> bool {
-        NAME.lock().is_ok_and(|n| n.as_deref() == Some(name))
+        LEGACY.lock().is_ok_and(|n| n.as_deref() == Some(name)) || GUARDED.lock().is_ok_and(|set| set.contains(name))
     }
 }
 
@@ -9126,6 +9154,38 @@ ENDSEC;END-ISO",
             mixed_err,
             "mesh is not watertight: Flipped (1 open edge, 2 non-manifold edges, 1 inverted edge); Collapsed (no surviving triangles)"
         );
+    }
+
+    #[test]
+    fn strict_mesh_topology_refuses_unmeshable_body_with_mesh_export_wording() {
+        let (_, m) = model();
+        let mut state = (*m.state()).clone();
+        let mut broken = state.bodies[0].clone();
+        broken.name = "BrokenStrictSliver".into();
+        state.bodies.push(broken);
+        let _unmeshable = test_unmeshable::guard("BrokenStrictSliver");
+
+        for format in [Format::STL_BINARY, Format::STL_ASCII, Format::OBJ, Format::THREE_MF, Format::THREE_MF_TAGGED] {
+            let err = collect_mesh_topology(true, || export(&state, &[], format, "t")).unwrap_err().to_string();
+            assert!(
+                err.starts_with("mesh export could not mesh body `BrokenStrictSliver`:"),
+                "{format:?} should say mesh export, not 3MF export: {err}"
+            );
+        }
+
+        let empty = FaceNames::new();
+        let grouping = MeshGrouping::Face { face_names: &empty };
+        let stl_grouped_err =
+            collect_mesh_topology(true, || export_stl_grouped(&state, &[], &grouping, MeshOptions::default(), 1.0)).unwrap_err().to_string();
+        assert!(stl_grouped_err.starts_with("mesh export could not mesh body `BrokenStrictSliver`:"), "{stl_grouped_err}");
+        let obj_grouped_err =
+            collect_mesh_topology(true, || export_obj_grouped(&state, &[], &grouping, MeshOptions::default(), 1.0)).unwrap_err().to_string();
+        assert!(obj_grouped_err.starts_with("mesh export could not mesh body `BrokenStrictSliver`:"), "{obj_grouped_err}");
+
+        // Selected-body 3MF export keeps its existing refusal text.
+        let selected = vec!["BrokenStrictSliver".to_string()];
+        let threemf_selected_err = export(&state, &selected, Format::THREE_MF, "t").unwrap_err().to_string();
+        assert!(threemf_selected_err.starts_with("3MF export could not mesh selected body `BrokenStrictSliver`:"), "{threemf_selected_err}");
     }
 }
 
